@@ -1,23 +1,70 @@
 #!/bin/bash
 
-if ! [ -n "$TMUX" ]; then
 
-  if [ -n "$TMUX_DEFAULT_SESSION" ]; then
-    tmux_session="$TMUX_DEFAULT_SESSION"
+#defaults
+tmux_main_window_name="default"
+tmux_working_directory=$HOME
+
+if [ -n "$1" ]; then
+  # TODO: make this configurable
+  case $1 in
+    "ghrp")
+      tmux_session="GHRP"
+      tmux_working_directory="$HOME/dvp/tvazteca/tva-dev-kpis-report/"
+      ;;
+    "vodel")
+      tmux_session="VODEL"
+      tmux_working_directory="$HOME/dvp/tvazteca/cms-borrado-videos/"
+      ;;
+    "arcxp")
+      tmux_session="ARCXP"
+      tmux_working_directory="$HOME/dvp/cms/arcxp/tv-azteca/"
+      ;;
+    "setup")
+      tmux_session="SETUP"
+      tmux_working_directory="$HOME/dvp/setup/"
+      ;;
+  esac
+elif [ -n "$TMUX_DEFAULT_SESSION" ]; then
+  tmux_session="$TMUX_DEFAULT_SESSION"
+  tmux_working_directory="$TMUX_DEFAULT_WORKING_DIRECTORY"
+else
+  tmux_session="BRIGTHSPOT"
+  tmux_working_directory="$HOME/dvp/cms/tv-azteca/"
+  tmux_alternate_window_name="code"
+fi
+
+# Check if the session exists, discarding output
+# We can check $? for the exit status (zero for success, non-zero for failure)
+echo "tmux-session: $tmux_session"
+echo "has-session"
+tmux has-session -t "$tmux_session" 2>/dev/null
+
+if [ $? = 0 ]; then
+  # Session exists, just switch/attach
+  if [ -z "$TMUX" ]; then
+    echo "attach-session"
+    exec tmux attach-session -t "$tmux_session"
   else
-    tmux_session="DEFAULT"
+    echo "switch-session"
+    exec tmux switch-client -t "$tmux_session"
   fi
-
-  # Check if the session exists, discarding output
-  # We can check $? for the exit status (zero for success, non-zero for failure)
-  tmux has-session -t $tmux_session 2>/dev/null
-
-  if [ $? != 0 ]; then
-    tmux new-session -d -s $tmux_session -n 'tasks'
-    tmux new-window -v 'code'
+else
+  # Session doesn't exist, create it
+  if [ -z "$TMUX" ]; then
+    echo "new-session"
+    tmux new-session -s "$tmux_session" -n "$tmux_main_window_name" -c "$tmux_working_directory"
+    if [ -n "$tmux_alternate_window_name" ]; then
+      echo "new-window"
+      tmux new-window -t "$tmux_session" -n "$tmux_alternate_window_name" -c "$tmux_working_directory"
+    fi
+  else
+    echo "new-session"
+    tmux new-session -d -s "$tmux_session" -n "$tmux_main_window_name" -c "$tmux_working_directory"
+    if [ -n "$tmux_alternate_window_name" ]; then
+      echo "new-window"
+      tmux new-window -t "$tmux_session" -n "$tmux_alternate_window_name" -c "$tmux_working_directory"
+    fi
+    tmux choose-session
   fi
-
-  # Attach to created session
-  tmux attach-session -t $tmux_session
-
 fi
